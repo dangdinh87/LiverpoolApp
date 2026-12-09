@@ -52,4 +52,14 @@ describe("fetchOgMeta", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
     expect(await fetchOgMeta("https://www.bbc.co.uk/x")).toEqual({});
   });
+
+  it("reports the publisher's error status, so a made-up slug can 404 instead of a 200 link-out", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404, body: null })));
+    expect(await fetchOgMeta("https://www.liverpoolecho.co.uk/sport/football/khong-co-bai-nay-123")).toEqual({ status: 404 });
+  });
+
+  it("a timeout or network error is not a 404 (no status): the article may exist", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("timeout"); }));
+    expect((await fetchOgMeta("https://www.liverpoolecho.co.uk/sport/x-1")).status).toBeUndefined();
+  });
 });

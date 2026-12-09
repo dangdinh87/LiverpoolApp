@@ -78,8 +78,10 @@ async function scrapeIfStored(url: string) {
  * DOM parse). Without it an expired slug showed "Couldn't open this story" with
  * no title at all. Cheap enough for a page cached for an hour.
  */
+const getPublisherOg = cache((url: string) => fetchOgMeta(url, 5000));
+
 const getExpiredArticleMeta = cache(async (url: string) => {
-  const og = await fetchOgMeta(url, 5000);
+  const og = await getPublisherOg(url);
   const title = cleanTitle(og.title);
   if (!title) return null;
   return {
@@ -87,6 +89,21 @@ const getExpiredArticleMeta = cache(async (url: string) => {
     lead: cleanSnippet(og.description, og.title) ?? undefined,
     heroImage: isEmbeddableImageUrl(og.image) ? og.image : undefined,
   };
+});
+
+/**
+ * A slug that names no article at all: the DB answered "never had it" (not "could
+ * not answer") AND the publisher's own server says the page does not exist.
+ * Such URLs used to get the link-out page with status 200 after a 2-3 s render,
+ * so any made-up slug a crawler tried was a full Worker render (09/12/2026).
+ * A DB outage, a slow or blocking publisher, or an expired story whose page still
+ * exists keeps the link-out page: a reader must never lose a real article.
+ */
+const isMadeUpArticle = cache(async (url: string): Promise<boolean> => {
+  if ((await isArticleStored(url)) !== false) return false;
+  if (await getArticleByUrl(url)) return false;
+  const { status } = await getPublisherOg(url);
+  return status === 404 || status === 410;
 });
 
 /** The instant, if it parses. The wall-clock rendering belongs to the client. */
@@ -153,6 +170,7 @@ export async function generateMetadata({
   if (!url || !isKnownNewsSourceUrl(url)) return { title: t("contentUnavailable"), robots: { index: false } };
 
   const content = await getArticleContentFromDB(url) ?? await scrapeIfStored(url);
+  if (!content && (await isMadeUpArticle(url))) notFound();
   if (!content) {
     // Source blocked us, or the row expired: the page shows a headline with a "read original" link.
     const listing = await getArticleByUrl(url);
@@ -257,6 +275,7 @@ export default async function ArticlePage({
   const sourceName = sourceCfg?.label || content?.sourceName || "";
 
   // Nothing extracted: still give the reader the headline we have and a way to the source.
+  if (!content && !listed && (await isMadeUpArticle(url))) notFound();
   if (!content) {
     const expired = listed ? null : await getExpiredArticleMeta(url);
     return (

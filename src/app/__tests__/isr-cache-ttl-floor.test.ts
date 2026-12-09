@@ -177,8 +177,10 @@ describe("article bodies are not scraped again needlessly", () => {
 
   it("an expired article reads only the publisher's <head>, never a full scrape", () => {
     const page = read("src/app/[locale]/news/[...slug]/page.tsx");
-    const expired = page.slice(page.indexOf("const getExpiredArticleMeta"), page.indexOf("/** The instant"));
+    // getPublisherOg (the one head-only fetch, shared with the made-up-slug check) through isMadeUpArticle
+    const expired = page.slice(page.indexOf("const getPublisherOg"), page.indexOf("/** The instant"));
     expect(expired).toContain("fetchOgMeta(url");
+    expect(expired).toContain("getPublisherOg(url)");
     expect(expired).not.toContain("scrapeArticle");
   });
 });

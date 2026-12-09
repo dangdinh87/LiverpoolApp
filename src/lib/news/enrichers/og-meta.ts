@@ -4,11 +4,13 @@ import { NEWS_USER_AGENT } from "../http";
 import { cleanFeedText, stripSnippetBoilerplate } from "../text";
 import { isKnownNewsSourceUrl } from "@/lib/news-config";
 
-interface OgMeta {
+export interface OgMeta {
   image?: string;
   publishedAt?: string;
   title?: string;
   description?: string;
+  /** HTTP status when the publisher answered with an error (404/410 = the page does not exist) */
+  status?: number;
 }
 
 function extractMetaContent(html: string, name: string): string | undefined {
@@ -42,7 +44,7 @@ export async function fetchOgMeta(url: string, timeoutMs = 6000): Promise<OgMeta
       // incremental cache until the next deploy; the sync stores the OG fields itself.
       cache: "no-store",
     });
-    if (!res.ok) return {};
+    if (!res.ok) return { status: res.status };
     if (res.url && !isKnownNewsSourceUrl(res.url)) return {};
 
     // Stream only what is needed: the head for normal sites, plus the start of
