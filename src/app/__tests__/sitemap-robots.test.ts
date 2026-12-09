@@ -177,7 +177,7 @@ describe("robots.txt", () => {
   it("shuts out non-search AI training crawlers without touching search engines", () => {
     const groups = robots.split(/\n\s*\n/);
     const ai = groups.find((g) => /User-agent: GPTBot/.test(g)) ?? "";
-    for (const bot of ["GPTBot", "Amazonbot", "Reflectionbot", "GoogleOther", "Bytespider", "ClaudeBot"]) {
+    for (const bot of ["GPTBot", "Amazonbot", "Reflectionbot", "GoogleOther", "Bytespider", "ClaudeBot", "meta-externalagent", "meta-webindexer"]) {
       expect(ai).toContain(`User-agent: ${bot}`);
     }
     expect(ai).toMatch(/^Disallow: \/$/m);

@@ -21,12 +21,33 @@ function addNoIndex(response: NextResponse): NextResponse {
 // /wp, /wordpress, /cms, /blog, /site, /press, each also with ?rest_route=.
 const SCANNER_PROBE = /^\/(?:wp|wordpress|cms|blog|site|press)(?:\/|$)|\.php$|^\/xmlrpc|^\/wp-/;
 
+// Meta's crawlers (owner's call, 09/12/2026). meta-webindexer renders each page
+// in a full browser and fetches the `?_rsc=` prefetch payload of every nav link
+// it sees: one visit to an article was 12 Worker renders (~600 ms CPU) in a
+// sample, on a site whose Worker CPU was then on par with sites with 8× its
+// readers. meta-externalagent (AI training) is also disallowed in robots.txt.
+// facebookexternalhit is NOT listed: it builds the preview when a link is
+// shared on Facebook/Messenger, and must keep reading the og: tags.
+const META_CRAWLER = /meta-webindexer|meta-externalagent/i;
+
+// An article slug ending in the literal "null"/"undefined": a URL some client
+// built from a missing value (meta-webindexer requested .../match-reports/null
+// as an image). The article route streams, so its notFound() still answered
+// 200 after a 2-3 s render plus a fetch of the publisher's page.
+const NULLISH_ARTICLE_SLUG = /^(?:\/(?:en|vi))?\/news\/.+\/(?:null|undefined)\/?$/;
+
 function matchesRouteSegment(path: string, prefixes: readonly string[]): boolean {
   return prefixes.some((r) => path === r || path.startsWith(`${r}/`));
 }
 
 export async function proxy(request: NextRequest) {
   if (SCANNER_PROBE.test(request.nextUrl.pathname) || request.nextUrl.searchParams.has("rest_route")) {
+    return new NextResponse(null, { status: 404 });
+  }
+  if (META_CRAWLER.test(request.headers.get("user-agent") ?? "")) {
+    return new NextResponse(null, { status: 403 });
+  }
+  if (NULLISH_ARTICLE_SLUG.test(request.nextUrl.pathname)) {
     return new NextResponse(null, { status: 404 });
   }
 

@@ -33,6 +33,8 @@ const AI_TRAINING_BOTS = [
   "Amazonbot",
   "Reflectionbot",
   "meta-externalagent",
+  // Meta AI search indexer; blocked for cost (owner, 09/12/2026), also 403 in proxy.ts
+  "meta-webindexer",
   "Bytespider",
   "CCBot",
   "ClaudeBot",
